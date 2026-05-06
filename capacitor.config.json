@@ -1,0 +1,11 @@
+{
+  "appId": "com.studycal.app",
+  "appName": "StudyCal",
+  "webDir": "src",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

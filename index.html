@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>StudyCal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root {
+  --bg:#f5f0e8; --bg2:#ede8dc; --ink:#1a1510; --ink2:#5a5040; --ink3:#9a8f7a;
+  --paper:#fdfaf4; --accent:#c4401a; --accent2:#2a6b4a; --gold:#b8860b;
+  --border:#d4c9b0; --border2:#e8e0d0; --r:12px; --rs:8px;
+}
+body { font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); height:100vh; overflow:hidden; }
+.screen { display:none; flex-direction:column; height:100vh; }
+.screen.active { display:flex; }
+
+/* UPLOAD */
+#scUp { align-items:center; justify-content:center; padding:20px 16px; overflow-y:auto; }
+.brand { font-size:32px; font-weight:700; margin-bottom:3px; }
+.brand span { color:var(--accent); }
+.tagline { font-size:12px; color:var(--ink3); margin-bottom:22px; }
+.card { background:var(--paper); border:1.5px solid var(--border); border-radius:16px; padding:18px; width:100%; max-width:420px; display:flex; flex-direction:column; gap:13px; }
+.slbl { font-size:10px; text-transform:uppercase; letter-spacing:.8px; color:var(--ink3); margin-bottom:5px; }
+.dz { background:var(--bg2); border:1.5px dashed var(--border); border-radius:var(--r); padding:14px 10px; text-align:center; cursor:pointer; }
+.dz.has { border-color:var(--accent2); border-style:solid; background:var(--paper); }
+.dz-icon { font-size:22px; margin-bottom:3px; }
+.dz-text { font-size:12px; color:var(--ink2); }
+.dz-sub { font-size:10px; color:var(--ink3); margin-top:2px; }
+.flist { margin-top:7px; text-align:left; display:flex; flex-direction:column; gap:2px; max-height:80px; overflow-y:auto; }
+.ftag { font-size:10px; color:var(--accent2); display:flex; gap:4px; }
+.hr { height:1px; background:var(--border2); }
+.rtog { display:flex; gap:5px; }
+.rtbtn { flex:1; padding:8px 4px; border-radius:var(--rs); border:1.5px solid var(--border); background:var(--bg2); font-family:inherit; font-size:11px; color:var(--ink2); cursor:pointer; }
+.rtbtn.on { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+.gobtn { background:var(--ink); color:var(--paper); border:none; border-radius:var(--r); padding:14px; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; width:100%; display:flex; align-items:center; justify-content:center; gap:7px; }
+.gobtn:disabled { opacity:.4; cursor:not-allowed; }
+
+/* PROCESSING */
+#scProc { align-items:center; justify-content:center; padding:32px 20px; gap:16px; }
+.spinner { font-size:40px; animation:spin 2.5s linear infinite; }
+@keyframes spin { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+.ptitle { font-size:18px; font-weight:600; text-align:center; }
+.pbar-w { width:100%; max-width:320px; height:4px; background:var(--border2); border-radius:2px; overflow:hidden; }
+.pbar { height:100%; background:var(--accent); border-radius:2px; width:0%; transition:width .7s ease; }
+.psteps { display:flex; flex-direction:column; gap:8px; width:100%; max-width:320px; }
+.ps { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--ink3); }
+.ps.on { color:var(--ink); font-weight:600; }
+.ps.ok { color:var(--accent2); }
+.pd { width:6px; height:6px; border-radius:50%; background:var(--border); flex-shrink:0; }
+.ps.on .pd { background:var(--accent); }
+.ps.ok .pd { background:var(--accent2); }
+.errbox { background:#fff0ee; border:1.5px solid #f4c0b0; border-radius:var(--r); padding:14px; width:100%; max-width:360px; display:none; }
+.errbox.show { display:block; }
+.errtitle { font-size:12px; font-weight:700; color:var(--accent); margin-bottom:5px; }
+.errdet { font-size:10px; color:var(--ink2); font-family:monospace; word-break:break-all; max-height:130px; overflow-y:auto; white-space:pre-wrap; line-height:1.5; }
+.retrybtn { margin-top:10px; background:var(--accent); color:white; border:none; border-radius:var(--rs); padding:9px; font-family:inherit; font-size:12px; cursor:pointer; width:100%; }
+
+/* CALENDAR */
+#scCal { background:var(--bg); }
+.calh { background:var(--paper); border-bottom:1.5px solid var(--border); padding:10px 14px 8px; flex-shrink:0; }
+.calh-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.calbrand { font-size:19px; font-weight:700; }
+.calbrand span { color:var(--accent); }
+.resetbtn { background:none; border:1.5px solid var(--border); color:var(--ink3); padding:4px 9px; border-radius:20px; font-size:10px; cursor:pointer; font-family:inherit; }
+.mnav { display:flex; align-items:center; justify-content:space-between; }
+.mlabel { font-size:18px; font-weight:600; }
+.navbtn { width:30px; height:30px; border-radius:50%; background:var(--bg2); border:1.5px solid var(--border); font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.wrow { display:grid; grid-template-columns:repeat(7,1fr); padding:5px 7px 3px; flex-shrink:0; }
+.wd { text-align:center; font-size:9px; color:var(--ink3); text-transform:uppercase; letter-spacing:.3px; }
+.cgrid { display:grid; grid-template-columns:repeat(7,1fr); padding:2px 7px 20px; gap:1px; overflow-y:auto; flex:1; }
+.cday { min-height:54px; padding:3px 2px; border-radius:6px; cursor:pointer; display:flex; flex-direction:column; gap:1px; }
+.cday:active { background:var(--bg2); }
+.cday.othr .dnum { color:var(--border); }
+.cday.tday .dnum { background:var(--accent); color:white; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+.dnum { font-size:11px; font-weight:500; color:var(--ink2); margin-bottom:1px; width:20px; text-align:center; }
+.dchip { font-size:7px; font-weight:700; padding:1px 3px; border-radius:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; text-transform:uppercase; }
+
+/* DAY */
+#scDay { background:var(--bg); }
+.dayh { background:var(--paper); border-bottom:1.5px solid var(--border); padding:10px 14px; display:flex; align-items:center; gap:10px; flex-shrink:0; }
+.backbtn { width:30px; height:30px; border-radius:50%; background:var(--bg2); border:1.5px solid var(--border); font-size:18px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
+.daydate { font-size:17px; font-weight:700; }
+.daywd { font-size:10px; color:var(--ink3); margin-top:1px; }
+.dayscroll { flex:1; overflow-y:auto; padding:10px 12px 24px; display:flex; flex-direction:column; gap:10px; }
+
+.ccard { background:var(--paper); border:1.5px solid var(--border); border-radius:13px; overflow:hidden; }
+.ctop { padding:10px 12px 8px; border-bottom:1px solid var(--border2); display:flex; align-items:flex-start; gap:8px; }
+.cbar { width:3px; border-radius:2px; align-self:stretch; flex-shrink:0; min-height:28px; }
+.cinfo { flex:1; min-width:0; }
+.csubj { font-size:13px; font-weight:700; }
+.ctema { font-size:11px; color:var(--ink3); margin-top:1px; font-style:italic; }
+.ctime { font-size:10px; color:var(--ink3); margin-top:1px; }
+.cbody { padding:9px 12px; display:flex; flex-direction:column; gap:9px; }
+.slbl { font-size:9px; text-transform:uppercase; letter-spacing:.8px; color:var(--ink3); margin-bottom:4px; }
+
+.rrow { background:var(--bg2); border:1.5px solid var(--border2); border-radius:var(--rs); padding:8px 10px; display:flex; align-items:center; gap:7px; cursor:pointer; margin-bottom:3px; }
+.rrow.nopdf { cursor:default; }
+.rrow.miss { border-color:#f4c0b0; background:#fff8f6; }
+.rico { font-size:18px; flex-shrink:0; }
+.rinfo { flex:1; min-width:0; }
+.rname { font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rpages { font-size:10px; color:var(--accent); margin-top:1px; font-family:monospace; }
+.rbadge { display:inline-block; font-size:8px; padding:1px 5px; border-radius:3px; margin-top:2px; font-weight:700; }
+.rbadge.ob { background:#e8f5ee; color:var(--accent2); }
+.rbadge.co { background:#fff3e0; color:var(--gold); }
+.rbadge.mi { background:#fff0ee; color:var(--accent); }
+.rarr { font-size:13px; color:var(--ink3); flex-shrink:0; }
+
+.trow { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border2); cursor:pointer; }
+.trow:last-of-type { border-bottom:none; }
+.tck { width:16px; height:16px; border-radius:4px; border:1.5px solid var(--border); flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+.tck.done { background:var(--accent2); border-color:var(--accent2); }
+.tck.done::after { content:'✓'; font-size:10px; color:white; font-weight:700; }
+.ttxt { flex:1; font-size:11px; }
+.ttxt.done { text-decoration:line-through; color:var(--ink3); }
+.tdl { font-size:9px; color:var(--gold); font-family:monospace; }
+.tdl.ov { color:var(--accent); }
+.addtbtn { width:100%; background:none; border:1.5px dashed var(--border); border-radius:var(--rs); padding:7px; color:var(--ink3); font-size:11px; cursor:pointer; font-family:inherit; margin-top:2px; }
+
+.empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:50px 28px; text-align:center; gap:7px; }
+.warnbanner { background:#fffbf0; border:1.5px solid #f0d080; border-radius:var(--rs); padding:8px 10px; font-size:11px; color:#8a6000; display:flex; gap:6px; line-height:1.5; }
+
+/* MODAL */
+.ov { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:200; align-items:flex-end; }
+.ov.open { display:flex; }
+.sheet { background:var(--paper); border-radius:16px 16px 0 0; border-top:1.5px solid var(--border); width:100%; padding:14px 14px 32px; animation:up .24s ease; }
+@keyframes up { from{transform:translateY(100%)} to{transform:translateY(0)} }
+.shandle { width:32px; height:4px; background:var(--border); border-radius:2px; margin:0 auto 13px; }
+.stitle { font-size:15px; font-weight:700; margin-bottom:13px; }
+.fg { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
+.fl { font-size:9px; text-transform:uppercase; letter-spacing:.8px; color:var(--ink3); }
+.fi { background:var(--bg2); border:1.5px solid var(--border); border-radius:var(--rs); padding:9px 11px; color:var(--ink); font-family:inherit; font-size:13px; outline:none; width:100%; }
+.brow { display:flex; gap:8px; margin-top:13px; }
+.btn { flex:1; padding:11px; border-radius:var(--rs); font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; border:none; }
+.bg { background:var(--bg2); color:var(--ink2); border:1.5px solid var(--border); }
+.bp { background:var(--ink); color:var(--paper); }
+
+/* PDF */
+#pdfV { display:none; position:fixed; inset:0; background:#111; z-index:300; flex-direction:column; }
+#pdfV.open { display:flex; }
+.pbar2 { background:#1a1a1a; border-bottom:1px solid #333; padding:9px 12px; display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.pclose { width:26px; height:26px; border-radius:50%; background:#2a2a2a; border:1px solid #444; color:#ccc; display:flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer; flex-shrink:0; }
+.ptxt { flex:1; font-size:11px; color:#ccc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ppp { font-size:10px; color:var(--accent); flex-shrink:0; font-family:monospace; }
+.pscroll { flex:1; overflow-y:auto; }
+#pdfC { width:100%; display:block; }
+.pfoot { background:#1a1a1a; border-top:1px solid #333; padding:8px 12px; display:flex; align-items:center; justify-content:center; gap:16px; flex-shrink:0; }
+.pnbtn { background:#2a2a2a; border:1px solid #444; color:#ccc; padding:6px 14px; border-radius:5px; font-size:11px; cursor:pointer; font-family:inherit; }
+.pinf { font-size:10px; color:#666; font-family:monospace; }
+
+.toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--paper); padding:8px 16px; border-radius:50px; font-size:11px; z-index:999; opacity:0; transition:opacity .3s; pointer-events:none; white-space:nowrap; max-width:92vw; text-align:center; }
+.toast.show { opacity:1; }
+</style>
+</head>
+<body>
+
+<!-- UPLOAD -->
+<div id="scUp" class="screen active">
+  <div class="brand">Study<span>Cal</span></div>
+  <div class="tagline">seu calendário acadêmico inteligente</div>
+  <div class="card">
+    <div>
+      <div class="slbl">1 — Programa de aulas</div>
+      <div class="dz" id="dz1" onclick="document.getElementById('i1').click()">
+        <div class="dz-icon">📋</div>
+        <div class="dz-text">PDF do programa / plano de curso</div>
+        <div class="dz-sub">Toque para selecionar</div>
+        <div class="flist" id="fl1"></div>
+      </div>
+      <input type="file" id="i1" accept=".pdf" style="display:none" onchange="onProg(event)">
+    </div>
+    <div class="hr"></div>
+    <div>
+      <div class="slbl" id="s2lbl">2 — PDFs de leitura — até 100 arquivos</div>
+      <div class="dz" id="dz2" onclick="document.getElementById('i2').click()">
+        <div class="dz-icon">📚</div>
+        <div class="dz-text">Todos os textos e capítulos</div>
+        <div class="dz-sub">Selecione vários de uma vez</div>
+        <div class="flist" id="fl2"></div>
+      </div>
+      <input type="file" id="i2" accept=".pdf" multiple style="display:none" onchange="onLeit(event)">
+    </div>
+    <div class="hr"></div>
+    <div>
+      <div class="slbl">3 — Tipo de leituras</div>
+      <div class="rtog">
+        <button class="rtbtn on" id="tob" onclick="setRT('ob')">Só obrigatórias</button>
+        <button class="rtbtn" id="tam" onclick="setRT('am')">Obrig. + complementares</button>
+      </div>
+    </div>
+    <button class="gobtn" id="gobtn" disabled onclick="startProc()">🤖 Gerar calendário com IA</button>
+  </div>
+</div>
+
+<!-- PROCESSING -->
+<div id="scProc" class="screen">
+  <div class="spinner">⚙️</div>
+  <div class="ptitle">Analisando documentos…</div>
+  <div class="pbar-w"><div class="pbar" id="pbar"></div></div>
+  <div class="psteps">
+    <div class="ps" id="p1"><div class="pd"></div> Lendo o programa de ensino</div>
+    <div class="ps" id="p2"><div class="pd"></div> Extraindo aulas e leituras</div>
+    <div class="ps" id="p3"><div class="pd"></div> Vinculando PDFs às aulas</div>
+    <div class="ps" id="p4"><div class="pd"></div> Montando o calendário</div>
+  </div>
+  <div class="errbox" id="errbox">
+    <div class="errtitle">⚠️ Erro ao processar</div>
+    <div class="errdet" id="errdet"></div>
+    <button class="retrybtn" onclick="openS('scUp')">← Voltar e tentar novamente</button>
+  </div>
+</div>
+
+<!-- CALENDAR -->
+<div id="scCal" class="screen">
+  <div class="calh">
+    <div class="calh-top">
+      <div class="calbrand">Study<span>Cal</span></div>
+      <button class="resetbtn" onclick="resetApp()">↩ Novo semestre</button>
+    </div>
+    <div class="mnav">
+      <button class="navbtn" onclick="chM(-1)">‹</button>
+      <div class="mlabel" id="mlabel"></div>
+      <button class="navbtn" onclick="chM(1)">›</button>
+    </div>
+  </div>
+  <div class="wrow"><div class="wd">D</div><div class="wd">S</div><div class="wd">T</div><div class="wd">Q</div><div class="wd">Q</div><div class="wd">S</div><div class="wd">S</div></div>
+  <div class="cgrid" id="cgrid"></div>
+</div>
+
+<!-- DAY -->
+<div id="scDay" class="screen">
+  <div class="dayh">
+    <button class="backbtn" onclick="openS('scCal')">‹</button>
+    <div><div class="daydate" id="daydate"></div><div class="daywd" id="daywd"></div></div>
+  </div>
+  <div class="dayscroll" id="dayscroll"></div>
+</div>
+
+<!-- TASK MODAL -->
+<div class="ov" id="taskOv">
+  <div class="sheet">
+    <div class="shandle"></div>
+    <div class="stitle">Nova Tarefa</div>
+    <div class="fg"><label class="fl">Descrição</label><input class="fi" id="tTxt" placeholder="O que precisa fazer?"></div>
+    <div class="fg"><label class="fl">Data limite</label><input type="date" class="fi" id="tDl"></div>
+    <div class="brow">
+      <button class="btn bg" onclick="closeOv('taskOv')">Cancelar</button>
+      <button class="btn bp" onclick="saveTask()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- PDF VIEWER -->
+<div id="pdfV">
+  <div class="pbar2">
+    <button class="pclose" onclick="closePdf()">✕</button>
+    <span class="ptxt" id="ptxt"></span>
+    <span class="ppp" id="ppp"></span>
+  </div>
+  <div class="pscroll" id="pscroll"><canvas id="pdfC"></canvas></div>
+  <div class="pfoot">
+    <button class="pnbtn" onclick="pdfPrev()">‹ Ant.</button>
+    <span class="pinf" id="pinf"></span>
+    <button class="pnbtn" onclick="pdfNext()">Próx. ›</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ── STATE ──
+let app = { subjects:[], classes:[], tasks:[] };
+let progB64 = null, leitFiles = [], RT = 'ob';
+let curM = new Date().getMonth(), curY = new Date().getFullYear();
+let curDay = null, curTC = null;
+let pdfDoc = null, pdfCur = 1, pdfS = 1, pdfE = 1;
+const TODAY = new Date();
+const MO = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const WK = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
+const TIPO_EMOJI = { aula:'📚', extraclasse:'🔬', prova:'✍️', apresentacao:'🎤' };
+
+// ── STORAGE ──
+function save() { try { const slim={subjects:app.subjects,tasks:app.tasks,classes:app.classes.map(c=>({...c,readings:(c.readings||[]).map(r=>({readingName:r.readingName,readingPages:r.readingPages,pdfIndex:r.pdfIndex,tipo:r.tipo,pdfFileName:r.pdfFileName}))}))}; localStorage.setItem('sc9',JSON.stringify(slim)); } catch(e){} }
+function load() { try { const d=localStorage.getItem('sc9'); if(d){ app=JSON.parse(d); (app.classes||[]).forEach(c=>(c.readings||[]).forEach(r=>r.pdfData=null)); return true; } } catch(e){} return false; }
+
+// ── SCREENS ──
+function openS(id) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); if(id==='scCal') renderCal(); }
+function toast(m,dur=3000) { const e=document.getElementById('toast'); e.textContent=m; e.classList.add('show'); setTimeout(()=>e.classList.remove('show'),dur); }
+
+// ── UPLOAD ──
+function setRT(t) { RT=t; document.getElementById('tob').classList.toggle('on',t==='ob'); document.getElementById('tam').classList.toggle('on',t==='am'); }
+
+function onProg(e) {
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{ progB64=ev.target.result.split(',')[1]; document.getElementById('fl1').innerHTML=`<div class="ftag">✓ ${f.name}</div>`; document.getElementById('dz1').classList.add('has'); chkReady(); };
+  r.readAsDataURL(f);
+}
+
+function onLeit(e) {
+  const files=Array.from(e.target.files); if(!files.length) return;
+  if(files.length>100){toast('Máximo 100 arquivos');return;}
+  leitFiles=new Array(files.length); let done=0;
+  files.forEach((f,i)=>{ const r=new FileReader(); r.onload=ev=>{ leitFiles[i]={name:f.name,b64:ev.target.result.split(',')[1]}; done++; if(done===files.length){ document.getElementById('fl2').innerHTML=`<div class="ftag">✓ ${files.length} arquivo(s)</div>`+files.slice(0,3).map(f=>`<div class="ftag" style="opacity:.7">· ${f.name}</div>`).join('')+(files.length>3?`<div class="ftag" style="opacity:.5">… e mais ${files.length-3}</div>`:''); document.getElementById('dz2').classList.add('has'); document.getElementById('s2lbl').textContent=`2 — PDFs de leitura (${files.length} selecionado(s))`; chkReady(); } }; r.readAsDataURL(f); });
+}
+
+function chkReady() { document.getElementById('gobtn').disabled=!(progB64&&leitFiles.length); }
+
+// ── PROCESSING ──
+function setSt(n,s){ document.getElementById('p'+n).className='ps '+s; }
+function setBar(p){ document.getElementById('pbar').style.width=p+'%'; }
+function delay(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function showErr(d){ document.getElementById('errdet').textContent=d; document.getElementById('errbox').classList.add('show'); }
+
+function extractJSON(raw) {
+  const t=s=>{try{return JSON.parse(s);}catch(_){return null;}};
+  let r=t(raw.trim()); if(r) return r;
+  let s=raw.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
+  r=t(s); if(r) return r;
+  const a=s.indexOf('{'),b=s.lastIndexOf('}');
+  if(a!==-1&&b!==-1){r=t(s.slice(a,b+1));if(r)return r;}
+  throw new Error('Não foi possível extrair JSON.\n\nResposta:\n'+raw.slice(0,500));
+}
+
+async function startProc() {
+  openS('scProc');
+  document.getElementById('errbox').classList.remove('show');
+  [1,2,3,4].forEach(n=>setSt(n,''));
+  setBar(5); setSt(1,'on');
+
+  const fileList = leitFiles.map((f,i)=>`${i}: "${f.name}"`).join('\n');
+  const rtInstr = RT==='am'
+    ? 'Inclua leituras obrigatórias E complementares. Use "tipo":"obrigatoria" ou "tipo":"complementar".'
+    : 'Inclua APENAS leituras obrigatórias ("Preparação prévia obrigatória"/"Bibliografia Indicada"). Use "tipo":"obrigatoria".';
+
+  const prompt = `Você é um assistente especializado em planos de ensino universitários brasileiros.
+
+ARQUIVOS PDF DE LEITURA (índice → nome):
+${fileList}
+
+INSTRUÇÃO: ${rtInstr}
+
+Analise o PLANO DE ENSINO em anexo. Extraia TODAS as aulas e atividades.
+
+REGRAS:
+1. Datas no formato "DD.MM" → infira o ano do documento (ex: "1º SEMESTRE DE 2026" → 2026).
+2. Extraia "AULA X" e "ATIVIDADE EXTRACLASSE" como entradas separadas.
+3. "pdfIndex": índice do arquivo mais parecido com a leitura, ou null.
+4. "readingPages": só quando mencionado explicitamente (ex: "p. 39-83" → "39-83"), senão null.
+5. Cores hex vibrantes e distintas por disciplina.
+
+RETORNE APENAS O JSON:
+{"subjects":[{"id":"s1","name":"Nome","color":"#hex"}],"classes":[{"id":"c1","subjectId":"s1","date":"2026-02-10","time":null,"tipo_evento":"aula","tema":"Tema","readings":[{"readingName":"Título","readingPages":"39-83","pdfIndex":0,"tipo":"obrigatoria"}]}]}
+
+tipo_evento: "aula","extraclasse","prova","apresentacao"`;
+
+  try {
+    await delay(300); setBar(20); setSt(1,'ok'); setSt(2,'on');
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:8000,
+        messages:[{role:'user',content:[
+          {type:'document',source:{type:'base64',media_type:'application/pdf',data:progB64}},
+          {type:'text',text:prompt}
+        ]}]
+      })
+    });
+
+    if(!resp.ok){const t=await resp.text();throw new Error(`HTTP ${resp.status}:\n${t.slice(0,300)}`);}
+    setBar(55); setSt(2,'ok'); setSt(3,'on');
+    await delay(200);
+
+    const data=await resp.json();
+    if(data.error) throw new Error(`API: ${data.error.type} — ${data.error.message}`);
+    const raw=(data.content||[]).map(b=>b.text||'').join('');
+    if(!raw.trim()) throw new Error('IA retornou resposta vazia.\nVerifique se o PDF tem texto selecionável.');
+
+    const parsed=extractJSON(raw);
+    if(!parsed?.classes?.length) throw new Error('Nenhuma aula encontrada.\n\nResposta:\n'+JSON.stringify(parsed).slice(0,300));
+
+    setBar(75); setSt(3,'ok'); setSt(4,'on');
+    await delay(300);
+
+    const missing=new Set();
+    app.subjects=parsed.subjects||[];
+    app.tasks=[];
+    app.classes=(parsed.classes||[]).map(c=>({
+      id:c.id||uid(), subjectId:c.subjectId, date:c.date, time:c.time||null,
+      tema:c.tema||'', tipo_evento:c.tipo_evento||'aula',
+      readings:(c.readings||[]).map(r=>{
+        const ok=r.pdfIndex!=null&&leitFiles[r.pdfIndex];
+        if(!ok&&r.readingName) missing.add(r.readingName);
+        return{readingName:r.readingName,readingPages:r.readingPages||null,pdfIndex:r.pdfIndex??null,pdfFileName:ok?leitFiles[r.pdfIndex].name:null,tipo:r.tipo||'obrigatoria',pdfData:ok?leitFiles[r.pdfIndex].b64:null};
+      })
+    }));
+
+    save();
+    const dates=app.classes.map(c=>c.date).filter(Boolean).sort();
+    if(dates.length){const[y,m]=dates[0].split('-');curY=+y;curM=+m-1;}
+
+    setBar(100); setSt(4,'ok');
+    await delay(300);
+    openS('scCal');
+    const ms=missing.size;
+    toast(ms>0?`✓ ${app.classes.length} aulas · ⚠️ ${ms} PDF(s) não encontrado(s)`:`✓ ${app.classes.length} aulas carregadas!`);
+  } catch(err) {
+    console.error(err);
+    showErr(err.message||String(err));
+  }
+}
+
+// ── CALENDAR ──
+function renderCal() {
+  document.getElementById('mlabel').textContent=`${MO[curM]} ${curY}`;
+  const grid=document.getElementById('cgrid'); grid.innerHTML='';
+  const first=new Date(curY,curM,1),last=new Date(curY,curM+1,0),sw=first.getDay();
+  for(let i=sw-1;i>=0;i--) grid.appendChild(mkCell(new Date(curY,curM,-i),true));
+  for(let d=1;d<=last.getDate();d++) grid.appendChild(mkCell(new Date(curY,curM,d),false));
+  const rem=(sw+last.getDate())%7; if(rem) for(let i=1;i<=7-rem;i++) grid.appendChild(mkCell(new Date(curY,curM+1,i),true));
+}
+
+function mkCell(date,other) {
+  const cell=document.createElement('div'); cell.className='cday'+(other?' othr':'');
+  if(date.toDateString()===TODAY.toDateString()) cell.classList.add('tday');
+  const ds=dstr(date),cls=app.classes.filter(c=>c.date===ds);
+  const num=document.createElement('div'); num.className='dnum'; num.textContent=date.getDate(); cell.appendChild(num);
+  cls.slice(0,3).forEach(c=>{
+    const subj=app.subjects.find(s=>s.id===c.subjectId);
+    const chip=document.createElement('div'); chip.className='dchip';
+    const col=subj?.color||'#c4401a';
+    chip.style.background=col+'25'; chip.style.color=col;
+    chip.textContent=(subj?.name||'?').split(' ')[0]; cell.appendChild(chip);
+  });
+  if(cls.length>3){const m=document.createElement('div');m.className='dchip';m.style.cssText='background:#ede8dc;color:#9a8f7a';m.textContent=`+${cls.length-3}`;cell.appendChild(m);}
+  cell.onclick=()=>openDay(date); return cell;
+}
+
+function chM(d){curM+=d;if(curM>11){curM=0;curY++;}if(curM<0){curM=11;curY--;}renderCal();}
+
+// ── DAY ──
+function openDay(date) {
+  curDay=date;
+  const ds=dstr(date);
+  document.getElementById('daydate').textContent=`${date.getDate()} de ${MO[date.getMonth()]}`;
+  document.getElementById('daywd').textContent=WK[date.getDay()];
+  const scroll=document.getElementById('dayscroll'); scroll.innerHTML='';
+  const dayC=app.classes.filter(c=>c.date===ds).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  const missing=[]; dayC.forEach(c=>(c.readings||[]).forEach(r=>{if(!r.pdfData&&r.readingName)missing.push(r.readingName);}));
+  if(missing.length){
+    const w=document.createElement('div'); w.className='warnbanner';
+    w.innerHTML=`⚠️ <div><strong>PDFs não encontrados:</strong><br>${missing.join(', ')}<br><small style="color:#9a8f7a">Faça o upload novamente incluindo esses arquivos.</small></div>`;
+    scroll.appendChild(w);
+  }
+  if(!dayC.length){
+    const e=document.createElement('div'); e.className='empty';
+    e.innerHTML='<div style="font-size:34px;opacity:.3">📖</div><div style="font-size:15px;font-weight:700;color:#5a5040">Dia livre</div><div style="font-size:11px;color:#9a8f7a">Nenhuma aula registrada.</div>';
+    scroll.appendChild(e);
+  } else { dayC.forEach(c=>scroll.appendChild(buildCard(c))); }
+  openS('scDay');
+}
+
+function buildCard(cls) {
+  const subj=app.subjects.find(s=>s.id===cls.subjectId), col=subj?.color||'#c4401a';
+  const tasks=app.tasks.filter(t=>t.classId===cls.id), readings=cls.readings||[];
+  const card=document.createElement('div'); card.className='ccard';
+  const rHTML=readings.map((r,ri)=>{
+    const ok=!!r.pdfData,mis=!ok&&!!r.readingName;
+    return `<div class="rrow ${ok?'':'nopdf'} ${mis?'miss':''}" ${ok?`onclick="openR('${cls.id}',${ri})"`:''}>
+      <div class="rico">${ok?'📄':'📃'}</div>
+      <div class="rinfo">
+        <div class="rname">${r.readingName||'—'}</div>
+        ${r.readingPages?`<div class="rpages">pp. ${r.readingPages}</div>`:''}
+        <span class="rbadge ${r.tipo==='complementar'?'co':'ob'} ${mis?'mi':''}">${mis?'⚠ PDF faltando':r.tipo==='complementar'?'complementar':'obrigatória'}</span>
+      </div>
+      <div class="rarr">${ok?'›':mis?'!':'—'}</div>
+    </div>`;
+  }).join('');
+  card.innerHTML=`
+    <div class="ctop"><div class="cbar" style="background:${col}"></div><div class="cinfo">
+      <div class="csubj">${TIPO_EMOJI[cls.tipo_evento]||'📚'} ${subj?.name||'Aula'}</div>
+      ${cls.tema?`<div class="ctema">${cls.tema}</div>`:''}
+      ${cls.time?`<div class="ctime">⏰ ${cls.time}</div>`:''}
+    </div></div>
+    <div class="cbody">
+      ${readings.length?`<div><div class="slbl">Leituras</div>${rHTML}</div>`:''}
+      <div><div class="slbl">Tarefas</div>
+        ${tasks.map(t=>`<div class="trow" onclick="togTask('${t.id}')"><div class="tck ${t.done?'done':''}"></div><div class="ttxt ${t.done?'done':''}">${t.text}</div>${t.deadline?`<div class="tdl ${isOv(t.deadline)&&!t.done?'ov':''}">${fmtDl(t.deadline)}</div>`:''}</div>`).join('')}
+        <button class="addtbtn" onclick="openTM('${cls.id}')">+ Adicionar tarefa</button>
+      </div>
+    </div>`;
+  return card;
+}
+
+// ── PDF ──
+const readingsCache = {};
+function openR(classId,ri) {
+  const cls=app.classes.find(c=>c.id===classId);
+  const r=(cls?.readings||[])[ri];
+  if(!r?.pdfData){toast('PDF não disponível. Faça o upload novamente.');return;}
+  document.getElementById('ptxt').textContent=r.readingName||'Leitura';
+  document.getElementById('ppp').textContent=r.readingPages?`pp. ${r.readingPages}`:'';
+  document.getElementById('pdfV').classList.add('open');
+  if(r.readingPages){const p=r.readingPages.replace(/\s/g,'').split('-');pdfS=Math.max(1,+p[0]||1);pdfE=+p[1]||+p[0]||99999;}
+  else{pdfS=1;pdfE=99999;}
+  pdfCur=pdfS;
+  const bytes=b64b(r.pdfData);
+  pdfjsLib.getDocument({data:bytes}).promise.then(doc=>{pdfDoc=doc;pdfE=Math.min(pdfE,doc.numPages);renderPg();}).catch(e=>toast('Erro ao abrir PDF: '+e.message));
+}
+async function renderPg(){
+  if(!pdfDoc)return;
+  const page=await pdfDoc.getPage(pdfCur);
+  const canvas=document.getElementById('pdfC');
+  const scale=(document.getElementById('pdfV').offsetWidth/page.getViewport({scale:1}).width)*window.devicePixelRatio;
+  const vp=page.getViewport({scale});
+  canvas.width=vp.width;canvas.height=vp.height;canvas.style.width='100%';
+  await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+  document.getElementById('pinf').textContent=`${pdfCur} / ${pdfE}`;
+  document.getElementById('pscroll').scrollTop=0;
+}
+async function pdfNext(){if(pdfCur<pdfE){pdfCur++;await renderPg();}}
+async function pdfPrev(){if(pdfCur>pdfS){pdfCur--;await renderPg();}}
+function closePdf(){document.getElementById('pdfV').classList.remove('open');pdfDoc=null;}
+
+// ── TASKS ──
+function openTM(cid){curTC=cid;document.getElementById('tTxt').value='';document.getElementById('tDl').value='';openOv('taskOv');}
+function saveTask(){
+  const txt=document.getElementById('tTxt').value.trim(); if(!txt){toast('Digite a descrição');return;}
+  app.tasks.push({id:uid(),classId:curTC,text:txt,deadline:document.getElementById('tDl').value,done:false});
+  save();closeOv('taskOv');openDay(curDay);
+}
+function togTask(id){const t=app.tasks.find(t=>t.id===id);if(t){t.done=!t.done;save();openDay(curDay);}}
+
+// ── OVERLAYS ──
+function openOv(id){document.getElementById(id).classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+// ── UTILS ──
+function uid(){return Math.random().toString(36).slice(2)+Date.now().toString(36);}
+function dstr(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function isOv(ds){return ds&&ds<dstr(TODAY);}
+function fmtDl(ds){if(!ds)return'';const[,m,d]=ds.split('-');return`${d}/${m}`;}
+function b64b(b64){const bin=atob(b64);const b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b;}
+
+function resetApp(){
+  if(!confirm('Apagar o calendário e começar de novo?'))return;
+  app={subjects:[],classes:[],tasks:[]};localStorage.removeItem('sc9');
+  progB64=null;leitFiles=[];
+  ['fl1','fl2'].forEach(id=>document.getElementById(id).innerHTML='');
+  ['dz1','dz2'].forEach(id=>document.getElementById(id).classList.remove('has'));
+  document.getElementById('gobtn').disabled=true;
+  document.getElementById('s2lbl').textContent='2 — PDFs de leitura — até 100 arquivos';
+  openS('scUp');
+}
+
+// ── INIT ──
+if(load()&&app.classes?.length>0){
+  const dates=app.classes.map(c=>c.date).filter(Boolean).sort();
+  if(dates.length){const[y,m]=dates[0].split('-');curY=+y;curM=+m-1;}
+  openS('scCal');
+  toast('Calendário carregado. Faça upload dos PDFs novamente para abri-los.',5000);
+}
+</script>
+</body>
+</html>

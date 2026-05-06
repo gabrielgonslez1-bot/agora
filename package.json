@@ -1,0 +1,20 @@
+{
+  "name": "studycal",
+  "version": "1.0.0",
+  "description": "Calendário acadêmico inteligente",
+  "main": "index.js",
+  "scripts": {
+    "build": "echo 'Static app, no build needed'",
+    "cap:init": "npx cap init StudyCal com.studycal.app --web-dir src",
+    "cap:android": "npx cap add android",
+    "cap:sync": "npx cap sync",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
